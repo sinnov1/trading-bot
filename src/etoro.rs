@@ -59,6 +59,21 @@ pub struct Portfolio {
     pub credit: f64,
     pub unrealized_pnl: f64,
     pub positions: Vec<Position>,
+    /// Orders accepted but not yet filled (e.g. placed while the market is closed).
+    pub pending: Vec<PendingOrder>,
+    /// The full response, for `portfolio --raw`.
+    pub raw: Value,
+}
+
+#[derive(Debug, Clone)]
+pub struct PendingOrder {
+    /// Which list eToro reported it in, e.g. "ordersForOpen".
+    pub kind: String,
+    pub order_id: i64,
+    pub instrument_id: i64,
+    pub is_buy: bool,
+    pub amount: f64,
+    pub created: String,
 }
 
 #[derive(Debug, Clone)]
@@ -196,10 +211,27 @@ impl EtoroDemo {
                     .unwrap_or(0.0),
             })
             .collect();
+        let mut pending = Vec::new();
+        for kind in ["ordersForOpen", "orders", "entryOrders", "stockOrders"] {
+            for o in arr(p, &[kind]) {
+                pending.push(PendingOrder {
+                    kind: kind.to_string(),
+                    order_id: int_field(&o, &["orderID", "orderId"]).unwrap_or(0),
+                    instrument_id: int_field(&o, &["instrumentID", "instrumentId"]).unwrap_or(0),
+                    is_buy: o.get("isBuy").and_then(Value::as_bool).unwrap_or(true),
+                    amount: num_field(&o, &["amount", "amountInDollars"]).unwrap_or(0.0),
+                    created: str_field(&o, &["openDateTime", "lastUpdate", "requestOccurred"])
+                        .unwrap_or_default()
+                        .to_string(),
+                });
+            }
+        }
         Ok(Portfolio {
             credit: num_field(p, &["credit"]).unwrap_or(0.0),
             unrealized_pnl: num_field(p, &["unrealizedPnL"]).unwrap_or(0.0),
             positions,
+            pending,
+            raw: v.clone(),
         })
     }
 
