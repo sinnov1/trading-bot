@@ -20,8 +20,12 @@ struct Cli {
 
 #[derive(Subcommand)]
 enum Command {
-    /// Show demo cash, P&L and open positions.
-    Portfolio,
+    /// Show demo cash, P&L, open positions and pending orders.
+    Portfolio {
+        /// Print eToro's full JSON response instead of the summary.
+        #[arg(long)]
+        raw: bool,
+    },
     /// Show the current bid/ask for one or more tickers, e.g. `quote AAPL MSFT`.
     Quote { symbols: Vec<String> },
     /// Show recent price candles for a ticker.
@@ -43,8 +47,12 @@ fn main() -> Result<()> {
     let api = EtoroDemo::new(cli.api_key, cli.user_key)?;
 
     match cli.command {
-        Command::Portfolio => {
+        Command::Portfolio { raw } => {
             let p = api.portfolio()?;
+            if raw {
+                println!("{}", serde_json::to_string_pretty(&p.raw)?);
+                return Ok(());
+            }
             println!("Cash (credit):   ${:.2}", p.credit);
             println!("Unrealized P&L:  ${:.2}", p.unrealized_pnl);
             println!("Open positions:  {}", p.positions.len());
@@ -58,6 +66,18 @@ fn main() -> Result<()> {
                     pos.units,
                     pos.open_rate,
                     pos.pnl
+                );
+            }
+            println!("Pending orders:  {}", p.pending.len());
+            for o in &p.pending {
+                println!(
+                    "  order {:<12} instrument {:<6} {} ${:>9.2}  {} ({})",
+                    o.order_id,
+                    o.instrument_id,
+                    if o.is_buy { "BUY " } else { "SELL" },
+                    o.amount,
+                    o.created,
+                    o.kind
                 );
             }
         }
