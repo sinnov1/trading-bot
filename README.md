@@ -6,7 +6,7 @@ account.
 
 ## Status
 
-Step 1 of the plan: connect to the eToro demo API. The CLI can read the demo
+Steps 1 and 2 of the plan: connect to the eToro demo API, and backtest a first strategy. The CLI can read the demo
 portfolio, quotes and price history, and place and close demo market orders.
 No strategy yet.
 
@@ -31,7 +31,17 @@ cargo run -- quote AAPL MSFT           # current bid/ask
 cargo run -- candles AAPL --count 30   # last 30 daily candles
 cargo run -- buy AAPL 100              # demo buy $100 of AAPL
 cargo run -- close <position-id>       # close a demo position
+cargo run -- backtest AAPL MSFT NVDA GOOGL AMZN   # test the strategy on ~4 years of prices
 ```
+
+## Strategy (step 2)
+
+Moving-average crossover: hold a stock while its 50-day average closing price
+is above its 200-day average, otherwise hold cash. The signal comes from a
+day's close and is traded at the next day's open. `backtest` compares this to
+simply buying and holding the same stocks, with a $1 fee per trade. Try other
+settings with `--fast 20 --slow 100`, and save the daily equity curve with
+`--csv equity.csv`. eToro serves at most 1000 daily candles, about 4 years.
 
 ## Notes
 
