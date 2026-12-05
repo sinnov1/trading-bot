@@ -6,7 +6,7 @@ account.
 
 ## Status
 
-Steps 1 and 2 of the plan: connect to the eToro demo API, and backtest a first strategy. The CLI can read the demo
+Steps 1 to 3 of the plan: connect to the eToro demo API, backtest a first strategy, and run it daily on the demo account. The CLI can read the demo
 portfolio, quotes and price history, and place and close demo market orders.
 No strategy yet.
 
@@ -51,3 +51,37 @@ settings with `--fast 20 --slow 100`, and save the daily equity curve with
   run it and report the output.
 - Rate limits: 20 demo orders per minute (open and close share the budget),
   120 market-data calls per minute.
+
+## Daily demo run (step 3)
+
+`run` checks each stock's 50/200 signal from daily closes, compares it with
+what the demo account holds, and buys or closes. Every decision is appended to
+`logs/decisions.csv`.
+
+```sh
+cargo run -- run --dry-run      # show what it would do, place nothing
+cargo run -- run                # trade AAPL MSFT NVDA GOOGL AMZN on the demo account
+```
+
+Limits (all flags): `--budget 10000` total invested, `--max-position 2500` per
+stock, `--max-orders 5` per run. It never buys a stock that already has a
+position or a pending order, and only trades the stocks you list.
+
+Run it after the US close (22:00 Oslo time or later), so the day's candle is
+complete. Orders then fill at the next open, as in the backtest.
+
+### Run it automatically on a Mac
+
+1. `cargo build --release`
+2. Put your keys in `~/.trading-bot.env` (two `export` lines) and run
+   `chmod 600 ~/.trading-bot.env`.
+3. In `scripts/com.trading-bot.daily.plist`, replace `REPO` with this folder's
+   full path, then:
+
+   ```sh
+   cp scripts/com.trading-bot.daily.plist ~/Library/LaunchAgents/
+   launchctl load ~/Library/LaunchAgents/com.trading-bot.daily.plist
+   ```
+
+It runs Monday to Friday at 22:30 while the Mac is awake, and writes output to
+`logs/run.log`. Stop it with `launchctl unload` on the same file.

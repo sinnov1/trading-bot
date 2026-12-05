@@ -1,5 +1,6 @@
 mod backtest;
 mod etoro;
+mod live;
 
 use anyhow::Result;
 use clap::{Parser, Subcommand};
@@ -65,6 +66,32 @@ enum Command {
         /// Write the combined daily equity curve to this CSV file.
         #[arg(long)]
         csv: Option<std::path::PathBuf>,
+    },
+    /// Daily run on the DEMO account: check each stock's signal and buy or
+    /// close. Run once a day after the US market closes.
+    Run {
+        /// Tickers the bot trades.
+        #[arg(default_values_t = ["AAPL", "MSFT", "NVDA", "GOOGL", "AMZN"].map(String::from))]
+        symbols: Vec<String>,
+        #[arg(long, default_value_t = 50)]
+        fast: usize,
+        #[arg(long, default_value_t = 200)]
+        slow: usize,
+        /// Total USD the bot may have invested at once.
+        #[arg(long, default_value_t = 10_000.0)]
+        budget: f64,
+        /// Max USD in any one stock.
+        #[arg(long, default_value_t = 2_500.0)]
+        max_position: f64,
+        /// Max orders (buys plus closes) per run.
+        #[arg(long, default_value_t = 5)]
+        max_orders: usize,
+        /// Show what it would do without placing orders.
+        #[arg(long)]
+        dry_run: bool,
+        /// CSV file every decision is appended to.
+        #[arg(long, default_value = "logs/decisions.csv")]
+        log: std::path::PathBuf,
     },
 }
 
@@ -152,6 +179,17 @@ fn main() -> Result<()> {
         }
         Command::Backtest { symbols, fast, slow, capital, fee, days, csv } => {
             run_backtest(&api, &symbols, fast, slow, capital, fee, days, csv)?;
+        }
+        Command::Run { symbols, fast, slow, budget, max_position, max_orders, dry_run, log } => {
+            let cfg = live::RunConfig {
+                symbols: &symbols,
+                fast,
+                slow,
+                limits: live::Limits { budget, max_position, max_orders },
+                dry_run,
+                log_path: &log,
+            };
+            live::run(&api, &cfg)?;
         }
     }
     Ok(())
